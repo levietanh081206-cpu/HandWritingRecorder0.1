@@ -1,5 +1,5 @@
 import numpy as np
-from resources.RawDataSet import RawDataSet;
+from resources.RawDataSet import RawDataSet
 
 class TrainSet(RawDataSet):
     def __init__(self):
@@ -28,5 +28,4 @@ class TrainSet(RawDataSet):
         val_idx = rng.permutation(np.concatenate(val_idx_list))
     
         return x_train[train_idx], y_train[train_idx], x_train[val_idx], y_train[val_idx]
-
 
