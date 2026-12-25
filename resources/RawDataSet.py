@@ -14,8 +14,8 @@ class RawDataSet:
         x_test_normalized = self.normalize_batch(x_test_raw)
 
         # 3. Chuẩn hóa [0, 1] và duỗi 28x28 -> 784
-        x_train = (x_train_normalized.astype(np.float32) / 255.0).reshape(-1, 784)
-        x_test = (x_test_normalized.astype(np.float32) / 255.0).reshape(-1, 784)
+        x_train = (x_train_normalized.astype(np.float32)).reshape(-1, 784)
+        x_test = (x_test_normalized.astype(np.float32)).reshape(-1, 784)
 
         # 4. Ánh xạ nhãn 0..9 -> 0..9 cho lớp đầu ra 10 nơ-ron
         y_train = y_train_raw
@@ -29,8 +29,8 @@ class RawDataSet:
     def normalize_digit_image(
         img: np.ndarray,
         target_size: Tuple[int, int] = (28, 28),
-        keep_aspect_ratio: bool = False,
-        padding: int = 0,
+        keep_aspect_ratio: bool = True,
+        padding: int = 1,
         threshold: Optional[int] = None,
         invert_if_light_bg: bool = True,
         ) -> np.ndarray:
@@ -130,8 +130,8 @@ class RawDataSet:
     def normalize_batch(
         images: np.ndarray,
         target_size: Tuple[int, int] = (28, 28),
-        keep_aspect_ratio: bool = False,
-        padding: int = 0,
+        keep_aspect_ratio: bool = True,
+        padding: int = 1,
         normalize_0_1: bool = True,
         flatten: bool = True,
     ) -> np.ndarray:
