@@ -1,5 +1,5 @@
 from MLP.InputLayer.InputLayer import InputLayer
-from resources.DataSet import DataSet as TrainSet
+from resources.DataSet import TrainSet
 
 data = TrainSet()  # Đã có data.x_tr, data.y_tr, data.x_val, data.y_val
 

@@ -5,7 +5,6 @@ class InputLayer:
         self.n_features = n_features
 
     def forward(self, X):
-        X = np.asarray(X, dtype=np.float32)
         if X.ndim == 1:
             X = X.reshape(1, -1)  # Hỗ trợ trường hợp truyền 1 ảnh lẻ (784,)
         if X.shape[1] != self.n_features:
