@@ -29,3 +29,18 @@ class TrainSet(RawDataSet):
     
         return x_train[train_idx], y_train[train_idx], x_train[val_idx], y_train[val_idx]
 
+    def create_mini_batches(X, y, batch_size=64, shuffle=True, seed=None):
+        """
+        Sinh ra từng lô dữ liệu (X_batch, y_batch) để đưa vào Input Layer.
+        X_batch có shape (batch_size, 784), y_batch có shape (batch_size,).
+        """
+        n_samples = X.shape[0]
+        indices = np.arange(n_samples)
+        if shuffle:
+            rng = np.random.default_rng(seed)
+            rng.shuffle(indices)
+
+        for start_idx in range(0, n_samples, batch_size):
+            batch_idx = indices[start_idx : start_idx + batch_size]
+            yield X[batch_idx], y[batch_idx]
+
