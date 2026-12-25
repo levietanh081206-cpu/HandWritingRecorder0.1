@@ -27,6 +27,7 @@ class RawDataSet:
         self.y_test = y_test
 
     def normalize_digit_image(
+        self,
         img: np.ndarray,
         target_size: Tuple[int, int] = (28, 28),
         keep_aspect_ratio: bool = True,
@@ -128,6 +129,7 @@ class RawDataSet:
 
 
     def normalize_batch(
+        self,
         images: np.ndarray,
         target_size: Tuple[int, int] = (28, 28),
         keep_aspect_ratio: bool = True,
