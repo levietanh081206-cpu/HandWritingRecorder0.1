@@ -68,6 +68,23 @@ class OutputLayer:
         self.b -= lr * grad_b
         return loss
 
+    def backward(self, y_batch: np.ndarray) -> np.ndarray:
+        y_onehot = to_one_hot(y_batch, self.n_classes)
+        batch_size = self._last_A0.shape[0]
+        self._last_loss = cross_entropy_loss(self._last_probs, y_onehot, W=self.W, l2=self.l2)
+
+        dlogits = (self._last_probs - y_onehot) / batch_size
+        self._grad_W = self._last_A0.T @ dlogits + (self.l2 / batch_size) * self.W
+        self._grad_b = np.sum(dlogits, axis=0, keepdims=True)
+
+        dA0 = dlogits @ self.W.T
+        return dA0.astype(np.float32)
+
+    def update(self, lr: float = 0.05) -> float:
+        self.W -= lr * self._grad_W
+        self.b -= lr * self._grad_b
+        return float(self._last_loss)
+
     def predict(self, A0: np.ndarray) -> np.ndarray:
         """Dự đoán nhãn lớp (0..n_classes-1)."""
         probs = self.forward(A0)
