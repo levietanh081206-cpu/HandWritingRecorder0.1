@@ -9,6 +9,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from MLP.InputLayer.InputLayer import InputLayer
 from MLP.HiddenLayer.ReLU import ReLu
+from MLP.HiddenLayer.Dropout import Dropout
 from MLP.OutputLayer.Output import OutputLayer
 from resources.DataSet import TrainSet
 
@@ -75,13 +76,28 @@ def save_checkpoint(
     )
 
 
-def forward_all(X: np.ndarray, input_layer: InputLayer, hidden_layer: ReLu, output_layer: OutputLayer):
+def forward_all(X, input_layer, hidden_layers, output_layer, dropouts, training=True):
     """Lan truyền xuôi qua đủ 3 tầng: Input -> Hidden (ReLU) -> Output (Softmax)."""
-    A0 = input_layer.forward(X)
-    A1 = hidden_layer.forward(A0)
-    probs = output_layer.forward(A1)
-    return A1, probs
+    A = input_layer.forward(X)
+    for i, layer in enumerate(hidden_layers):
+        A = layer.forward(A)
+        if i < len(dropouts):  # Dropout sau lớp 1, 2, 3
+            A = dropouts[i].forward(A, training=training)
+    return output_layer.forward(A)
 
+def backward_and_update(y_batch, hidden_layers=[], output_layer=OutputLayer, dropouts=[], lr=0.001, use_adam=True):
+    dA = output_layer.backward(y_batch)
+    for i in reversed(range(len(hidden_layers))):
+        if i < len(dropouts):
+            dA = dropouts[i].backward(dA)
+        dA = hidden_layers[i].backward(dA)
+
+    output_layer.update(lr=lr)
+    for layer in hidden_layers:
+        if use_adam:
+            layer.update_adam(lr=lr)
+        else:
+            layer.update(lr=lr)
 
 def main(
     hidden_units: int = 128,
@@ -98,11 +114,8 @@ def main(
     data = TrainSet()
 
     n_features = int(data.x_tr.shape[1])
-    n_classes = int(max(np.max(data.y_tr), np.max(data.y_val))) + 1
+    n_classes = 10
 
-    input_layer = InputLayer(n_features=n_features)
-    hidden_layer = ReLu(in_features=n_features, out_features=hidden_units, l2=l2, seed=seed)
-    output_layer = OutputLayer(n_features=hidden_units, n_classes=n_classes, l2=l2, seed=seed + 1)
 
     history = {
         "train_loss": [],
@@ -110,27 +123,49 @@ def main(
         "val_acc": [],
     }
 
+    hidden_dim = 200
+    dropout_rate = 0.1
+
+    input_layer = InputLayer(n_features=n_features)
+
+    hidden_layers = [
+        ReLu(in_features=n_features, out_features=300, l2=1e-4, seed=42),
+        ReLu(in_features=300, out_features=100, l2=1e-4, seed=43),
+        ReLu(in_features=100, out_features=100, l2=1e-4, seed=44),
+        ReLu(in_features=100, out_features=hidden_dim, l2=1e-4, seed=45),
+    ]
+
+    dropouts = [
+        Dropout(rate=dropout_rate, seed=101),
+        Dropout(rate=dropout_rate, seed=102),
+        Dropout(rate=dropout_rate, seed=103),
+    ]
+
+    # OutputLayer của em nối tiếp từ 200 nơ-ron
+    output_layer = OutputLayer(n_features=hidden_dim, n_classes=n_classes, l2=1e-4, seed=46)
+
     best_val_acc = -1.0
     best_val_loss = float("inf")
     best_epoch = 0
     ckpt_file = FilePath(__file__).resolve().parent / checkpoint_path
 
-    if resume_from_checkpoint and ckpt_file.exists():
-        ckpt = np.load(ckpt_file)
-        if "W1" in ckpt and "W2" in ckpt:
-            hidden_layer.W = ckpt["W1"].astype(np.float32)
-            hidden_layer.b = ckpt["b1"].astype(np.float32)
-            output_layer.W = ckpt["W2"].astype(np.float32)
-            output_layer.b = ckpt["b2"].astype(np.float32)
-            best_val_acc = float(ckpt["val_acc"][0])
-            best_val_loss = float(ckpt["val_loss"][0])
-            best_epoch = int(ckpt["epoch"][0])
-            print(
-                f"Đã nạp checkpoint MLP từ {ckpt_file} "
-                f"(epoch={best_epoch}, val_acc={best_val_acc * 100:.2f}%)"
-            )
-        else:
-            print(f"Checkpoint {ckpt_file} không phải định dạng MLP (W1, W2), bỏ qua nạp lại.")
+    # if resume_from_checkpoint and ckpt_file.exists():
+    #     ckpt = np.load(ckpt_file)
+        # for hidden_layer in hidden_layers:
+        #     if "W1" in ckpt and "W2" in ckpt:
+        #         hidden_layer.W = ckpt["W1"].astype(np.float32)
+        #         hidden_layer.b = ckpt["b1"].astype(np.float32)
+        #         output_layer.W = ckpt["W2"].astype(np.float32)
+        #         output_layer.b = ckpt["b2"].astype(np.float32)
+        #         best_val_acc = float(ckpt["val_acc"][0])
+        #         best_val_loss = float(ckpt["val_loss"][0])
+        #         best_epoch = int(ckpt["epoch"][0])
+        #         print(
+        #             f"Đã nạp checkpoint MLP từ {ckpt_file} "
+        #             f"(epoch={best_epoch}, val_acc={best_val_acc * 100:.2f}%)"
+        #         )
+        #     else:
+        #         print(f"Checkpoint {ckpt_file} không phải định dạng MLP (W1, W2), bỏ qua nạp lại.")
 
     print(
         f"Huấn luyện MLP: {n_features} -> {hidden_units} (ReLU) -> {n_classes} | "
@@ -143,21 +178,21 @@ def main(
             data.x_tr, data.y_tr, batch_size=batch_size, shuffle=True
         ):
             # 1. Lan truyền xuôi: Input -> Hidden (ReLU) -> Output (Softmax)
-            forward_all(X_batch, input_layer, hidden_layer, output_layer)
+            forward_all(X_batch, input_layer, hidden_layers, output_layer, dropouts)
 
             # 2. Lan truyền ngược: Output -> Hidden
-            dA1 = output_layer.backward(y_batch)
-            hidden_layer.backward(dA1)
+            backward_and_update(y_batch, hidden_layers, output_layer, dropouts)
 
             # 3. Cập nhật trọng số
             loss = output_layer.update(lr=lr)
-            hidden_layer.update(lr=lr)
+            for hidden_layer in hidden_layers:
+                hidden_layer.update(lr=lr)
             batch_losses.append(loss)
 
         train_loss = float(np.mean(batch_losses)) if batch_losses else float("nan")
 
         # Đánh giá trên tập validation qua cả 3 tầng
-        A1_val, _ = forward_all(data.x_val, input_layer, hidden_layer, output_layer)
+        A1_val = forward_all(data.x_val, input_layer, hidden_layers, output_layer, dropouts, False)
         val_loss, val_acc = output_layer.evaluate(A1_val, data.y_val)
 
         history["train_loss"].append(train_loss)
@@ -189,7 +224,7 @@ def main(
     print(f"Đã lưu trọng số tốt nhất tại: {ckpt_file}")
 
     # Đánh giá ma trận nhầm lẫn trên tập validation bằng đầu ra A1_val từ ReLu
-    A1_val, _ = forward_all(data.x_val, input_layer, hidden_layer, output_layer)
+    A1_val = forward_all(data.x_val, input_layer, hidden_layers, output_layer, dropouts, False)
     val_preds = output_layer.predict(A1_val)
     cm = compute_confusion_matrix(data.y_val, val_preds, n_classes=n_classes)
     print_confusion_matrix(cm, label_offset=label_offset, top_k_pairs=5)
@@ -197,7 +232,7 @@ def main(
     if visualize_boundary:
         output_layer.visualize_random_class_boundary(A1_val, data.y_val)
 
-    return hidden_layer, output_layer, history, cm
+    return hidden_layers, output_layer, history, cm
 
 
 if __name__ == "__main__":

@@ -87,12 +87,12 @@ class OutputLayer:
 
     def predict(self, A0: np.ndarray) -> np.ndarray:
         """Dự đoán nhãn lớp (0..n_classes-1)."""
-        probs = self.forward(A0)
+        probs = self._last_probs
         return np.argmax(probs, axis=1)
 
     def evaluate(self, A0: np.ndarray, y: np.ndarray):
         """Tính loss và accuracy trên một tập dữ liệu."""
-        probs = self.forward(A0)
+        probs = self._last_probs
         y_int = np.asarray(y, dtype=np.int64).ravel()
         y_onehot = to_one_hot(y_int, self.n_classes)
         loss = cross_entropy_loss(probs, y_onehot, W=self.W, l2=self.l2)
