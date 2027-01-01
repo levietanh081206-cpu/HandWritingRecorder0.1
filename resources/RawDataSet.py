@@ -2,7 +2,7 @@ import numpy as np
 import tensorflow as tf
 from typing import Optional, Tuple
 import cv2
-from digit_resizer import normalize_digit_image
+# from digit_resizer import normalize_digit_image
 
 class RawDataSet:
     def __init__(self):
@@ -141,7 +141,7 @@ class RawDataSet:
         Chuẩn hóa một tập nhiều ảnh (N, H, W) hoặc (N, H, W, C).
         """
         processed = [
-            normalize_digit_image(
+            self.normalize_digit_image(
                 img,
                 target_size=target_size,
                 keep_aspect_ratio=keep_aspect_ratio,
